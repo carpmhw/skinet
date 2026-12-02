@@ -18,6 +18,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Discover and test updated upstream dependencies
+        run: |
+          npm view pacote@latest version engines dependencies --json
+          npm view node-gyp@latest version engines dependencies --json
+          npm pkg set "overrides.pacote=$(npm view pacote@latest version)" "overrides.node-gyp=$(npm view node-gyp@latest version)"
+          node -p "'MANIFEST_OVERRIDES ' + JSON.stringify(require('./package.json').overrides)"
       - name: Generate lockfile and report exact package changes
         run: |
           cp package-lock.json /tmp/skinet-lock-before.json
@@ -52,7 +58,7 @@ jobs:
             await tar.c({cwd:dir,file:path.join(dir,'package.tgz'),gzip:true}, ['package']);
             await pacote.extract('file:' + path.join(dir,'package.tgz'),path.join(dir,'out'),{cache:path.join(dir,'cache')});
             assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'out','package.json'))).name,'skinet-tar-probe');
-          })().catch(e=>{console.error(e);process.exitCode=1;});
+          })().catch(e=>{console.error(e.message);process.exitCode=1;});
           NODE
       - name: Security audit
         run: npm audit --include=dev --audit-level=moderate
