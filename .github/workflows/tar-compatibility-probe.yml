@@ -1,0 +1,58 @@
+name: Temporary tar 8 compatibility probe
+on:
+  push:
+    branches: [security/tar-8-angular21]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Generate lockfile and report exact package changes
+        run: |
+          cp package-lock.json /tmp/skinet-lock-before.json
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          node <<'NODE'
+          const fs = require('node:fs');
+          const before = JSON.parse(fs.readFileSync('/tmp/skinet-lock-before.json'));
+          const after = JSON.parse(fs.readFileSync('package-lock.json'));
+          const keys = [...new Set([...Object.keys(before.packages), ...Object.keys(after.packages)])];
+          const changed = keys.filter(k => JSON.stringify(before.packages[k]) !== JSON.stringify(after.packages[k]));
+          console.log('LOCK_META ' + JSON.stringify(Object.fromEntries(Object.entries(after).filter(([k]) => k !== 'packages'))));
+          console.log('LOCK_COUNT ' + changed.length);
+          for (const k of changed) console.log('LOCK_DELTA ' + JSON.stringify([k, after.packages[k] ?? null]));
+          console.log('LOCK_END');
+          NODE
+      - name: Verify clean installation
+        run: npm ci --no-audit --no-fund
+      - name: Verify tar versions and package extraction
+        run: |
+          npm ls tar --all
+          node <<'NODE'
+          const fs = require('node:fs');
+          const os = require('node:os');
+          const path = require('node:path');
+          const assert = require('node:assert/strict');
+          const tar = require('tar');
+          const pacote = require('pacote');
+          const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skinet-tar-'));
+          (async () => {
+            fs.mkdirSync(path.join(dir,'package'));
+            fs.writeFileSync(path.join(dir,'package','package.json'), JSON.stringify({name:'skinet-tar-probe',version:'1.0.0'}));
+            await tar.c({cwd:dir,file:path.join(dir,'package.tgz'),gzip:true}, ['package']);
+            await pacote.extract('file:' + path.join(dir,'package.tgz'),path.join(dir,'out'),{cache:path.join(dir,'cache')});
+            assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'out','package.json'))).name,'skinet-tar-probe');
+          })().catch(e=>{console.error(e);process.exitCode=1;});
+          NODE
+      - name: Security audit
+        run: npm audit --include=dev --audit-level=moderate
