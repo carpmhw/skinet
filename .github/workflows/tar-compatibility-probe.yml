@@ -1,4 +1,4 @@
-name: Temporary tar 8 compatibility probe
+name: Temporary Angular 21 security alternatives probe
 on:
   push:
     branches: [security/tar-8-angular21]
@@ -18,32 +18,37 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Discover and test updated upstream dependencies
+      - name: Check latest Angular 21 and tar 7 releases
         run: |
-          npm view pacote@latest version engines dependencies --json
-          npm view node-gyp@latest version engines dependencies --json
-          npm pkg set "overrides.pacote=$(npm view pacote@latest version)" "overrides.node-gyp=$(npm view node-gyp@latest version)"
-          node -p "'MANIFEST_OVERRIDES ' + JSON.stringify(require('./package.json').overrides)"
-      - name: Generate lockfile and report exact package changes
-        run: |
-          cp package-lock.json /tmp/skinet-lock-before.json
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
           node <<'NODE'
-          const fs = require('node:fs');
-          const before = JSON.parse(fs.readFileSync('/tmp/skinet-lock-before.json'));
-          const after = JSON.parse(fs.readFileSync('package-lock.json'));
-          const keys = [...new Set([...Object.keys(before.packages), ...Object.keys(after.packages)])];
-          const changed = keys.filter(k => JSON.stringify(before.packages[k]) !== JSON.stringify(after.packages[k]));
-          console.log('LOCK_META ' + JSON.stringify(Object.fromEntries(Object.entries(after).filter(([k]) => k !== 'packages'))));
-          console.log('LOCK_COUNT ' + changed.length);
-          for (const k of changed) console.log('LOCK_DELTA ' + JSON.stringify([k, after.packages[k] ?? null]));
-          console.log('LOCK_END');
+          const {execFileSync} = require('node:child_process');
+          const view = (...args) => JSON.parse(execFileSync('npm',['view',...args,'--json'],{encoding:'utf8'}));
+          for (const name of ['@angular/cli@21','@angular/build@21','angular-eslint@21','tar@7']) {
+            const versions = view(name,'version');
+            const latest = Array.isArray(versions) ? versions.at(-1) : versions;
+            const full = name.slice(0,name.lastIndexOf('@'))+'@'+latest;
+            const deps = view(full,'dependencies');
+            console.log('RELEASE '+JSON.stringify({name:full,dependencies:Object.fromEntries(Object.entries(deps||{}).filter(([k])=>['tar','pacote','node-gyp','@angular-devkit/core'].includes(k)))}));
+          }
           NODE
-      - name: Verify clean installation
-        run: npm ci --no-audit --no-fund
-      - name: Verify tar versions and package extraction
+      - name: Audit original dependency graph and latest compatible tar 7
         run: |
-          npm ls tar --all
+          git show HEAD:client/package.json > /tmp/skinet-probe-package.json
+          npm pkg set "overrides.tar=$(npm view tar@7 version --json | node -e 'let s="";process.stdin.on("data",d=>s+=d);process.stdin.on("end",()=>{const v=JSON.parse(s);console.log(Array.isArray(v)?v.at(-1):v)})')"
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          node -p "'TAR_VERSION '+require('./package-lock.json').packages['node_modules/tar'].version"
+          npm audit --include=dev --json > /tmp/skinet-audit-all.json || true
+          npm audit --omit=dev --json > /tmp/skinet-audit-prod.json || true
+          node <<'NODE'
+          const fs=require('node:fs');
+          for (const name of ['all','prod']) {
+            const a=JSON.parse(fs.readFileSync('/tmp/skinet-audit-'+name+'.json'));
+            console.log('AUDIT_'+name+' '+JSON.stringify({error:a.error,metadata:a.metadata,vulnerabilities:Object.fromEntries(Object.entries(a.vulnerabilities||{}).map(([k,v])=>[k,{severity:v.severity,range:v.range,via:v.via,fixAvailable:v.fixAvailable}]))}));
+          }
+          NODE
+      - name: Verify clean installation and extraction with tar 7
+        run: |
+          npm ci --no-audit --no-fund
           node <<'NODE'
           const fs = require('node:fs');
           const os = require('node:os');
@@ -58,7 +63,6 @@ jobs:
             await tar.c({cwd:dir,file:path.join(dir,'package.tgz'),gzip:true}, ['package']);
             await pacote.extract('file:' + path.join(dir,'package.tgz'),path.join(dir,'out'),{cache:path.join(dir,'cache')});
             assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'out','package.json'))).name,'skinet-tar-probe');
+            console.log('EXTRACTION_OK');
           })().catch(e=>{console.error(e.message);process.exitCode=1;});
           NODE
-      - name: Security audit
-        run: npm audit --include=dev --audit-level=moderate
