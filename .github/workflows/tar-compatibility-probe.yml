@@ -20,6 +20,7 @@ jobs:
           node-version: '22'
       - name: Resolve toolchain alternative and security patches
         run: |
+          cp package-lock.json /tmp/skinet-lock-before.json
           node <<'NODE'
           const fs=require('node:fs');
           const {execFileSync}=require('node:child_process');
@@ -27,13 +28,7 @@ jobs:
           p.devDependencies['@angular/cli']='22.3.0';
           p.devDependencies['angular-eslint']='22.8.0';
           delete p.overrides.tar;
-          for(const [name,range] of Object.entries({'cross-spawn':'^7.1.0','glob':'^14.0.6','minimatch':'^11.0.8'})){
-            const raw=JSON.parse(execFileSync('npm',['view',name+'@'+range,'version','--json'],{encoding:'utf8'}));
-            const v=Array.isArray(raw)?raw.at(-1):raw;
-            if(typeof v!=='string') throw Error('No release for '+name);
-            p.overrides[name]=v;
-            console.log('SECURITY_OVERRIDE '+name+' '+v);
-          }
+          Object.assign(p.overrides,{'cross-spawn':'7.1.2','glob':'14.0.7','minimatch':'11.0.10'});
           fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n');
           NODE
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
@@ -42,6 +37,23 @@ jobs:
           const tar=Object.entries(p).filter(([k])=>k.endsWith('/tar'));
           console.log('TAR_ENTRIES '+JSON.stringify(tar));
           if(tar.length)throw Error('tar still present');
+          NODE
+      - name: Export generated lockfile delta
+        run: |
+          node <<'NODE'
+          const fs=require('node:fs');
+          const crypto=require('node:crypto');
+          const before=JSON.parse(fs.readFileSync('/tmp/skinet-lock-before.json'));
+          const raw=fs.readFileSync('package-lock.json','utf8');
+          const after=JSON.parse(raw);
+          const keys=[...new Set([...Object.keys(before.packages),...Object.keys(after.packages)])];
+          const changed=keys.filter(k=>JSON.stringify(before.packages[k])!==JSON.stringify(after.packages[k]));
+          console.log('LOCK_META '+JSON.stringify(Object.fromEntries(Object.entries(after).filter(([k])=>k!=='packages'))));
+          console.log('LOCK_COUNT '+changed.length);
+          for(const k of changed)console.log('LOCK_DELTA '+JSON.stringify([k,after.packages[k]??null]));
+          for(const k of Object.keys(after.packages))console.log('LOCK_KEY '+JSON.stringify(k));
+          console.log('LOCK_SHA256 '+crypto.createHash('sha256').update(raw).digest('hex'));
+          console.log('LOCK_END');
           NODE
       - name: Clean installation
         run: npm ci --no-audit --no-fund
