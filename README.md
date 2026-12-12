@@ -9,10 +9,35 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/carpmhw/skinet/actions/workflows/docker-image.yml"><img alt="Docker Image CI" src="https://github.com/carpmhw/skinet/actions/workflows/docker-image.yml/badge.svg"></a>
+  <a href="https://github.com/carpmhw/skinet/actions/workflows/client-dependencies.yml"><img alt="Client dependency validation" src="https://github.com/carpmhw/skinet/actions/workflows/client-dependencies.yml/badge.svg"></a>
+</p>
+
+<p align="center">
   <img alt="Angular 21" src="https://img.shields.io/badge/Angular-21-DD0031?logo=angular&logoColor=white">
+  <img alt="TypeScript 5.9" src="https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white">
+  <img alt="RxJS 7" src="https://img.shields.io/badge/RxJS-7-B7178C?logo=reactivex&logoColor=white">
+  <img alt="Bootstrap 5" src="https://img.shields.io/badge/Bootstrap-5-7952B3?logo=bootstrap&logoColor=white">
+  <img alt="Font Awesome" src="https://img.shields.io/badge/Font_Awesome-icons-538DD7?logo=fontawesome&logoColor=white">
+</p>
+
+<p align="center">
   <img alt=".NET 10" src="https://img.shields.io/badge/.NET-10-512BD4?logo=dotnet&logoColor=white">
+  <img alt="ASP.NET Core 10" src="https://img.shields.io/badge/ASP.NET_Core-10-512BD4?logo=dotnet&logoColor=white">
+  <img alt="C#" src="https://img.shields.io/badge/C%23-14-239120?logo=csharp&logoColor=white">
+  <img alt="EF Core 10" src="https://img.shields.io/badge/EF_Core-10-512BD4?logo=dotnet&logoColor=white">
   <img alt="SQLite" src="https://img.shields.io/badge/SQLite-3-003B57?logo=sqlite&logoColor=white">
+  <img alt="Swagger" src="https://img.shields.io/badge/Swagger-dev_only-85EA2D?logo=swagger&logoColor=black">
+</p>
+
+<p align="center">
+  <img alt="xUnit" src="https://img.shields.io/badge/xUnit-2.9-5E1F87?logo=dotnet&logoColor=white">
+  <img alt="Vitest 4" src="https://img.shields.io/badge/Vitest-4-6E9F18?logo=vitest&logoColor=white">
+  <img alt="Playwright 1.65" src="https://img.shields.io/badge/Playwright-1.65-2EAD33?logo=playwright&logoColor=white">
   <img alt="Docker" src="https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white">
+  <img alt="Cloudflare" src="https://img.shields.io/badge/Cloudflare-Tunnel_%7C_Pages-F38020?logo=cloudflare&logoColor=white">
+  <img alt="Hono" src="https://img.shields.io/badge/Hono-4-E36002?logo=hono&logoColor=white">
+  <img alt="GitHub Actions" src="https://img.shields.io/badge/GitHub_Actions-CI-2088FF?logo=githubactions&logoColor=white">
 </p>
 
 SkiNet 是一個精簡的電子商務範例，示範乾淨的 ASP.NET Core API、以 EF Core 實作的規格（Specification）與儲存庫（Repository）模式，以及 Angular SPA。API 與前端在同源下提供，並打包成單一應用程式 Image；SQLite 資料存放於 Docker Volume。另一個獨立的選用 `cloudflared` 容器可透過 Cloudflare Quick Tunnel 發佈應用程式，適合短期測試部署。

@@ -4,7 +4,9 @@
 
 ## 專案概要
 
-- 雪上運動裝備目錄範例：Angular 21 SPA（`client/`）＋ ASP.NET Core 10 API（`API/`、`Core/`、`Infrastructure/`）＋ SQLite，正式部署為單一 Docker Image。
+- 雪上運動裝備目錄範例：Angular 21 SPA（`client/`）＋ ASP.NET Core 10 API（`API/`、`Core/`、`Infrastructure/`）＋ SQLite，預設以單一 Docker Image 部署。
+- 選用 Cloudflare Pages 時，前端透過 Pages Functions（`client/functions/`）同源代理 `/api/` 與 `/images/`，經 Named Tunnel 連到受 Access 保護的後端。
+- 開發環境：.NET SDK 10、npm 10+；Node.js 22 或 24 系列須分別符合 Angular CLI 的最低版本 22.22.3 或 24.15.0。
 - 產品範圍、儲存行為與刻意不做的事項以 `PRODUCT.md` 為準；變更功能行為前先讀，避免重新討論已定案的範圍。
 - 部署細節見 `DEPLOY.md`，執行與 API 說明見 `README.md`。
 
@@ -19,7 +21,7 @@
 依變更範圍執行，完成前回報實際結果：
 
 ```bash
-# 後端
+# 後端（專案根目錄）
 dotnet test skinet.sln -c Release
 
 # 前端（於 client/）
@@ -28,11 +30,15 @@ npm run lint:proxy && npm run check:proxy && npm run test:proxy   # 改到 serve
 npm test -- --watch=false
 npm run build -- --configuration production
 
-# 真實瀏覽器回歸（未納入 CI，改到 UI 行為時必須在本機執行）
+# 真實瀏覽器回歸（client/；未納入 CI，改到 UI 行為時必須在本機執行）
 npm run check:e2e
 npm run e2e:browser
 
-# 容器冒煙（改到 Dockerfile、託管或持久化時）
+# 前端依賴或鎖檔變更（client/；與 CI 門檻一致）
+npm audit --omit=dev --audit-level=high
+npm audit --include=dev --audit-level=moderate
+
+# 容器冒煙（專案根目錄；改到 Dockerfile、託管或持久化時）
 docker build -t skinet:local -f Dockerfile . && ./scripts/docker-smoke-test.sh skinet:local
 ```
 
@@ -41,6 +47,7 @@ docker build -t skinet:local -f Dockerfile . && ./scripts/docker-smoke-test.sh s
 
 ## 依賴
 
+- 為移除有已知漏洞的 `tar` 依賴，Angular Framework 與 `@angular/build` 保留 21，`@angular/cli` 與 `angular-eslint` 使用 22。不得僅為統一主版本而升降級。
 - `client/package.json` 的 `overrides` 是安全修補用的版本固定，不得任意移除或放寬；調整後須通過 CI 的 `npm audit` 閘門。
 
 ## 工作流程
@@ -53,4 +60,5 @@ docker build -t skinet:local -f Dockerfile . && ./scripts/docker-smoke-test.sh s
 ## 安全
 
 - 不得提交 `.env`、資料庫檔、憑證或 Tunnel token。
-- Swagger 與 `BuggyController` 僅限 Development；未知 `/api/*` 與 `/swagger*` 在 Production 必須回傳 404，不可被 SPA fallback 吞掉。
+- Cloudflare Access Service Token 僅存於 Pages Functions 的伺服器端 Secrets，不得寫入 Angular environment 或前端建置產物。
+- Swagger 與 `BuggyController` 僅限 Development；Production 下未匹配的 `/api`、`/api/**`、`/swagger` 與 `/swagger/**` 必須回傳 404，不可被 SPA fallback 吞掉。
