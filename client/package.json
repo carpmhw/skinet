@@ -45,7 +45,8 @@
     "engine.io": "6.6.10",
     "probe-image-size": "7.4.0",
     "zod": "4.6.6",
-    "cross-spawn": "7.1.2"
+    "cross-spawn": "7.1.2",
+    "css-what": "8.1.0"
   },
   "dependencies": {
     "@angular/animations": "21.2.25",
